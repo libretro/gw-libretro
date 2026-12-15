@@ -1,0 +1,20 @@
+name: Touch regression test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  touch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache published games
+        uses: actions/cache@v4
+        with:
+          path: tests/touch/cache
+          key: gw-games-${{ hashFiles('tests/touch/games.txt') }}
+
+      - name: Build and test
+        run: sh tests/touch/run.sh

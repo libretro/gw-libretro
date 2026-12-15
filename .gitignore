@@ -22,3 +22,6 @@ games/**/Makefile
 
 !games/etc/mkmake.lua
 !games/etc/mkall.lua
+
+tests/touch/build
+tests/touch/cache

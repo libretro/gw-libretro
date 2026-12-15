@@ -150,6 +150,15 @@ return function( M )
   end
   
   ----------------------------------------------------------------------------
+  -- setbackground centers backgrounds narrower than 480 in a 480 wide
+  -- framebuffer and translates the sprites to match; zoom rectangles and
+  -- zones are framebuffer coordinates, buttons and sprites are not
+  local getxpad = function( options )
+    local width = options.background.width
+    return ( ( width < 480 and 480 or width ) - width ) // 2
+  end
+
+  ----------------------------------------------------------------------------
   -- Create the controller help
   local createhelp = function( options, msgs )
     local positions = {
@@ -187,7 +196,11 @@ return function( M )
       if control.keys then
         for key in pairs( control.keys ) do
           local pos = positions[ key ]
-          labels[ #labels + 1 ] = createlabel( snes_x + pos[ 1 ], snes_y + pos[ 2 ], control.label, pos[ 3 ] )
+
+          -- Keys with no place on the pad picture (e.g. player 2) get no label
+          if pos then
+            labels[ #labels + 1 ] = createlabel( snes_x + pos[ 1 ], snes_y + pos[ 2 ], control.label, pos[ 3 ] )
+          end
         end
       end
     end
@@ -220,12 +233,13 @@ return function( M )
   -- Create the zones help
   local createzones = function( options )
     local labels = {}
+    local xpad = getxpad( options )
     
     for _, control in ipairs( options.controls ) do
       local zone = control.zone
 
       if zone then
-        local cx = zone.left + zone.width // 2
+        local cx = zone.left + zone.width // 2 - xpad
         local cy = zone.top + zone.height // 2
 
         cx = cx + ( control.lbl_dx or 0 )
@@ -238,7 +252,7 @@ return function( M )
     local zoom = options.zoom
 
     if zoom then
-      local cx = zoom.left + zoom.width // 2
+      local cx = zoom.left + zoom.width // 2 - xpad
       local cy = zoom.top + zoom.height // 2
 
       labels[ #labels + 1 ] = createlabel( cx, cy - 8, 'Zoom' )
@@ -315,12 +329,8 @@ return function( M )
     local zoom = options.zoom
 
     if zoom then
-      local center_x = zoom.left + zoom.width // 2
+      local center_x = zoom.left + zoom.width // 2 - getxpad( options )
       local center_y = zoom.top + zoom.height // 2
-
-      if options.background.width < 480 then
-        center_x = center_x - ( 480 - options.background.width ) // 2
-      end
 
       local hand_x, hand_y = center_x - 8, center_y
 
@@ -502,10 +512,13 @@ return function( M )
       options = background
       
       local zoom = options.zoom
-      zoom[ 1 ] = zoom.left
-      zoom[ 2 ] = zoom.top
-      zoom[ 3 ] = zoom.width
-      zoom[ 4 ] = zoom.height
+
+      if zoom then
+        zoom[ 1 ] = zoom.left
+        zoom[ 2 ] = zoom.top
+        zoom[ 3 ] = zoom.width
+        zoom[ 4 ] = zoom.height
+      end
     end
 
     local msgs = {
@@ -519,6 +532,20 @@ return function( M )
     local zones = createzones( options )
     local menu = createmenu( options, help, zones )
     local state, newstate = {}, {}
+    local xpad = getxpad( options )
+    local captured, capturedraw = nil, false
+
+    -- Press or release a control the way the original program did: key
+    -- events for gameplay controls, the button's own handlers otherwise
+    local sendcontrol = function( control, pressed )
+      if control.xkeys then
+        for i = 1, #control.xkeys do
+          options.onkey( control.xkeys[ i ], pressed )
+        end
+      else
+        options.onbutton( control.button, pressed )
+      end
+    end
     
     system.setbackground( options.background.picture )
     options.background.picture = nil
@@ -530,87 +557,71 @@ return function( M )
         local pressed = newstate.pointer_pressed
         state.pointer_pressed = pressed
 
-        -- Only process clicks if the menu is not active
-        if not menu:isactive() then
-          local x, y = newstate.pointer_x, newstate.pointer_y
+        local x, y = newstate.pointer_x, newstate.pointer_y
+
+        if not pressed then
+          -- The release goes to whatever took the press, wherever the
+          -- pointer is now, so a control can't be left held down
+          if captured then
+            sendcontrol( captured, false )
+            captured = nil
+          elseif capturedraw and options.rawmouse then
+            options.rawmouse( x, y, false )
+          end
+
+          capturedraw = false
+        elseif not menu:isactive() then
+          -- Only process clicks if the menu is not active
+          local zoomed = system.iszoomed()
           local handled = false
 
-          if pressed then
-            if system.iszoomed() then
-              local zoom = options.zoom
-              local cx = zoom.left + zoom.width // 2
-              local cy = zoom.top + zoom.height // 2
-              local dx, dy = x - cx, y - cy
-              local xx, yy = dx * dx, dy * dy
+          if zoomed then
+            local zoom = options.zoom
+            local dx = x - ( zoom.left + zoom.width // 2 )
+            local dy = y - ( zoom.top + zoom.height // 2 )
 
-              if xx + yy <= 2500 then
-                -- If the center of the zoomed screen has been clicked, zoom out
-                menu:setzoom( false )
-                handled = true
-              end
-            else
-              local zoom = options.zoom
+            if dx * dx + dy * dy <= 2500 then
+              -- If the center of the zoomed screen has been clicked, zoom out
+              menu:setzoom( false )
+              handled = true
+            end
+          elseif options.zoom then
+            local zoom = options.zoom
 
-              if zoom then
-                local x0, y0 = zoom.left, zoom.top
-                local x1, y1 = x0 + zoom.width, y0 + zoom.height
-
-                if x >= x0 and x < x1 and y >= y0 and y < y1 then
-                  -- If the screen has been clicked and zoom is supported, zoom in and show the zones
-                  menu:setzoom( true, true )
-                  handled = true
-                end
-              end
+            if x >= zoom.left and x < zoom.left + zoom.width and y >= zoom.top and y < zoom.top + zoom.height then
+              -- If the screen has been clicked and zoom is supported, zoom in and show the zones
+              menu:setzoom( true, true )
+              handled = true
             end
           end
 
           if not handled then
-            -- If the click has not already been handled, look for a control
+            -- Look for a control: zones when zoomed, buttons otherwise.
+            -- Zones are framebuffer coordinates, buttons are game ones.
             for i = 1, #options.controls do
               local control = options.controls[ i ]
+              local rect, x0
 
-              if system.iszoomed() then
-                if control.zone  then
-                  local zone = control.zone
-                  local x0, y0 = zone.left, zone.top
-                  local x1, y1 = x0 + zone.width, y0 + zone.height
-
-                  if x >= x0 and x < x1 and y >= y0 and y < y1 then
-                    -- If the screen is zoomed and a zone has been clicked, send the key events
-                    for i = 1, #control.xkeys do
-                      options.onkey( control.xkeys[ i ], pressed )
-                    end
-
-                    handled = true
-                    break
-                  end
-                end
+              if zoomed then
+                rect = control.zone
+                x0 = rect and rect.left
               else
-                if control.button then
-                  local button = control.button
-                  local x0, y0 = button.left, button.top
-                  local x1, y1 = x0 + button.width, y0 + button.height
+                rect = control.button
+                x0 = rect and rect.left + xpad
+              end
 
-                  if x >= x0 and x < x1 and y >= y0 and y < y1 then
-                    -- If the screen is not zoomed and a button has been clicked, send key events or press the button
-                    if control.xkeys then
-                      for i = 1, #control.xkeys do
-                        options.onkey( control.xkeys[ i ], pressed )
-                      end
-                    else
-                      options.onbutton( button, pressed )
-                    end
-
-                    handled = true
-                    break
-                  end
-                end
+              if rect and x >= x0 and x < x0 + rect.width and y >= rect.top and y < rect.top + rect.height then
+                captured = control
+                sendcontrol( control, true )
+                handled = true
+                break
               end
             end
           end
 
           if not handled and options.rawmouse then
-            options.rawmouse( x, y, pressed) 
+            capturedraw = true
+            options.rawmouse( x, y, true )
           end
         end
       end
@@ -635,11 +646,8 @@ return function( M )
               local control = options.controls[ i ]
 
               if control.keys and control.keys[ key ] then
-                -- If a control responds to the pressed key, send the key events
-                for j = 1, #control.xkeys do
-                  options.onkey( control.xkeys[ j ], pressed )
-                end
-
+                -- If a control responds to the pressed key, press it
+                sendcontrol( control, pressed )
                 handled = true
               end
             end
