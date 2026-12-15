@@ -28,7 +28,7 @@ local createhelp = function( width, height, msgs, M )
   snes_spt.visible = false
   snes_spt.layer = 30000
   
-  local text = {} for k,v in pairs(M) do print(k,v) end
+  local text = {}
   
   for button, pos in pairs( pos ) do
     text[ button ] = M.render( snes_x + pos[ 1 ], snes_y + pos[ 2 ], msgs[ button ] or '', pos[ 3 ] )
@@ -276,9 +276,9 @@ return function( background, keymap, keydown, keyup, timers, zoom, options, M )
 
   -- setbackground pads games narrower than 480 to 480 and translates
   -- the sprites to match, but control rectangles stay in game space.
-  -- The unzoomed pointer arrives in framebuffer space, so it needs the
-  -- same shift taken back out; the zoomed pointer is already mapped to
-  -- game space through the zoom rectangle and must be left alone.
+  -- The pointer arrives in framebuffer space whether zoomed or not (the
+  -- zoom rectangle is a framebuffer rectangle), so the shift is always
+  -- taken back out.
   local xpad = ( ( bgwidth < 480 and 480 or bgwidth ) - bgwidth ) // 2
 
   return function()
@@ -298,17 +298,14 @@ return function( background, keymap, keydown, keyup, timers, zoom, options, M )
       local pressed = newstate.pointer_pressed
       state.pointer_pressed = pressed
 
-      local x, y = newstate.pointer_x, newstate.pointer_y
-
-      if not system.iszoomed() then
-        x = x - xpad
-      end
+      local x, y = newstate.pointer_x - xpad, newstate.pointer_y
 
       -- Only process clicks if the menu and the help are not active
       if pressed and gameactive then
         local images = extctrls.images
 
-        -- Later images draw over earlier ones, so the topmost wins
+        -- Newest first: the form background is created first and has no
+        -- picture once setbackground took it, so it is the fallback
         for i = #images, 1, -1 do
           local image = images[ i ]
 
