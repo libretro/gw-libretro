@@ -1,37 +1,6 @@
 local unit1 = system.loadunit 'unit1'
 local forms = system.loadunit 'forms'
-
-local keymap = {
-  left  = { forms.vk_left,  'Left' },
-  right = { forms.vk_right, 'Right' },
-  a     = { forms.vk_right, 'Right' },
-  l1    = { 49,             'Game A' },
-  r1    = { 50,             'Game B' },
-  l2    = { 51,             'Time' },
-  r2    = { 53,             'ACL' }
-}
-
-local menu = {
-  { unit1.form1.btn_acl_down,    'ACL',    53 },
-  { unit1.form1.btn_game_a_down, 'Game A', 49 },
-  { unit1.form1.btn_game_b_down, 'Game B', 50 },
-  { unit1.form1.btn_time_down,   'Time',   51 }
-}
-
-local timers = {
-  unit1.form1.timer_chance,
-  unit1.form1.timer_clock,
-  unit1.form1.timer_game,
-  unit1.form1.timer_game_over,
-  unit1.form1.timer_lifesaver,
-  unit1.form1.timer_man_safe_left,
-  unit1.form1.timer_man_safe_right,
-  unit1.form1.timer_miss_1,
-  unit1.form1.timer_miss_2,
-  unit1.form1.timer_miss_3,
-  unit1.form1.timer_score_blink,
-  unit1.form1.timer_smoke
-}
+local controls = system.loadunit 'controls'
 
 unit1.pfs_chance.data = system.loadbin( 'Chance.pcm' )
 unit1.pfs_miss1.data = system.loadbin( 'Miss1.pcm' )
@@ -49,12 +18,62 @@ unit1.bsound = true
 unit1.imode = 2
 unit1.form1.gam_set_mode()
 
-return system.init(
-  unit1.form1.im_background_open,
-  keymap,
-  function( key ) unit1.form1.onkeydown( nil, key, 0 ) end,
-  function( key ) unit1.form1.onkeyup( nil, key, 0 ) end,
-  timers,
-  nil,
-  menu
-)
+return system.init{
+  background = unit1.form1.im_background_open,
+
+  controls = {
+    {
+      button = unit1.form1.btn_acl_top,
+      label  = 'ACL'
+    },
+    {
+      button = unit1.form1.btn_game_a_top,
+      label  = 'Game A'
+    },
+    {
+      button = unit1.form1.btn_game_b_top,
+      label  = 'Game B'
+    },
+    {
+      button = unit1.form1.btn_time_top,
+      label  = 'Time'
+    },
+    {
+      button = unit1.form1.btn_left_down,
+      label  = 'Left',
+      keys   = { left = true },
+      xkeys  = { forms.vk_left }
+    },
+    {
+      button = unit1.form1.btn_right_down,
+      label  = 'Right',
+      keys   = { right = true, a = true },
+      xkeys  = { forms.vk_right }
+    }
+  },
+
+  timers = {
+    unit1.form1.timer_chance,
+    unit1.form1.timer_clock,
+    unit1.form1.timer_game,
+    unit1.form1.timer_game_over,
+    unit1.form1.timer_lifesaver,
+    unit1.form1.timer_man_safe_left,
+    unit1.form1.timer_man_safe_right,
+    unit1.form1.timer_miss_1,
+    unit1.form1.timer_miss_2,
+    unit1.form1.timer_miss_3,
+    unit1.form1.timer_score_blink,
+    unit1.form1.timer_smoke
+  },
+
+  onkey = function( key, pressed )
+    local handler = pressed and unit1.form1.onkeydown or unit1.form1.onkeyup
+    handler( nil, key, 0 )
+  end,
+
+  onbutton = function( button, pressed )
+    local handler = pressed and button.onmousedown or button.onmouseup
+    handler( nil, controls.mbleft, false, 0, 0 )
+  end
+}

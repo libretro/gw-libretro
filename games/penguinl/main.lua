@@ -1,45 +1,6 @@
 local unit1 = system.loadunit 'unit1'
 local forms = system.loadunit 'forms'
-
-local keymap = {
-  -- Penguin
-  left        = {forms.vk_left,    'Left'},
-  right       = {forms.vk_right,   'Right'},
-  up          = {forms.vk_control, 'Attack'},
-  b           = {forms.vk_control, 'Penguin Attack'},
-  -- Seal
-  y           = {52,               'Seal Left'},
-  a           = {53,               'Seal Right'},
-  x           = {54,               'Seal Attack'},
-  -- Functions
-  l1          = {49,               'Power'},
-  r1          = {50,               'Select'},
-  l2          = {51,               'Sound'},
-  -- 2nd controller
-  ['left/2']  = {52,               'Seal Left'},
-  ['right/2'] = {53,               'Seal Right'},
-  ['b/2'] =     {54,               'Seal Attack'}
-}
-
-local menu = {
-  { unit1.form1.btn_power_top,  'Power',  49 },
-  { unit1.form1.btn_select_top, 'Select', 50 },
-  { unit1.form1.btn_sound_top,  'Sound',  51 }
-}
-
-local timers = {
-  unit1.form1.timer_block_generate,
-  unit1.form1.timer_blocks_bonus,
-  unit1.form1.timer_cpu_ai_execute,
-  unit1.form1.timer_game,
-  unit1.form1.timer_game_miss,
-  unit1.form1.timer_game_over,
-  unit1.form1.timer_game_start,
-  unit1.form1.timer_move_arm_penguin,
-  unit1.form1.timer_move_arm_seal,
-  unit1.form1.timer_vulture_move,
-  unit1.form1.timer_wall_move
-}
+local controls = system.loadunit 'controls'
 
 unit1.pfs_beep.data = system.loadbin('Beep.pcm')
 unit1.pfs_block.data = system.loadbin('Block.pcm')
@@ -69,12 +30,100 @@ unit1.bsound = true
 unit1.imode = 0
 unit1.form1.gam_set_mode()
 
-return system.init(
-  unit1.form1.im_background,
-  keymap,
-  function( key ) unit1.form1.onkeydown( nil, key, 0 ) end,
-  function( key ) unit1.form1.onkeyup( nil, key, 0 ) end,
-  timers,
-  nil,
-  menu
-)
+-- 2nd controller plays the seal (akeys 7, 8, 9 are attack, left, right)
+local player2 = {
+  [ 'left/2' ]  = 53,
+  [ 'right/2' ] = 54,
+  [ 'b/2' ]     = 52
+}
+
+return system.init{
+  background = unit1.form1.im_background,
+
+  controls = {
+    {
+      button = unit1.form1.btn_power_top,
+      label  = 'Power'
+    },
+    {
+      button = unit1.form1.btn_select_top,
+      label  = 'Select'
+    },
+    {
+      button = unit1.form1.btn_sound_top,
+      label  = 'Sound'
+    },
+    {
+      button = unit1.form1.btn_penguin_left_down,
+      label  = 'Left',
+      keys   = { left = true },
+      xkeys  = { forms.vk_left }
+    },
+    {
+      button = unit1.form1.btn_penguin_right_down,
+      label  = 'Right',
+      keys   = { right = true },
+      xkeys  = { forms.vk_right }
+    },
+    {
+      button = unit1.form1.btn_penguin_atk_down,
+      label  = 'Penguin Attack',
+      keys   = { up = true, b = true },
+      xkeys  = { forms.vk_control }
+    },
+    {
+      button = unit1.form1.btn_seal_left_down,
+      label  = 'Seal Left',
+      keys   = { y = true },
+      xkeys  = { 53 }
+    },
+    {
+      button = unit1.form1.btn_seal_right_down,
+      label  = 'Seal Right',
+      keys   = { a = true },
+      xkeys  = { 54 }
+    },
+    {
+      button = unit1.form1.btn_seal_atk_down,
+      label  = 'Seal Attack',
+      keys   = { x = true },
+      xkeys  = { 52 }
+    }
+  },
+
+  timers = {
+    unit1.form1.timer_block_generate,
+    unit1.form1.timer_blocks_bonus,
+    unit1.form1.timer_cpu_ai_execute,
+    unit1.form1.timer_game,
+    unit1.form1.timer_game_miss,
+    unit1.form1.timer_game_over,
+    unit1.form1.timer_game_start,
+    unit1.form1.timer_move_arm_penguin,
+    unit1.form1.timer_move_arm_seal,
+    unit1.form1.timer_vulture_move,
+    unit1.form1.timer_wall_move
+  },
+
+  onkey = function( key, pressed )
+    local handler = pressed and unit1.form1.onkeydown or unit1.form1.onkeyup
+    handler( nil, key, 0 )
+  end,
+
+  rawkey = function( key, pressed )
+    local xkey = player2[ key ]
+
+    if xkey then
+      local handler = pressed and unit1.form1.onkeydown or unit1.form1.onkeyup
+      handler( nil, xkey, 0 )
+    end
+  end,
+
+  onbutton = function( button, pressed )
+    local handler = pressed and button.onmousedown or button.onmouseup
+
+    if handler then
+      handler( nil, controls.mbleft, false, 0, 0 )
+    end
+  end
+}

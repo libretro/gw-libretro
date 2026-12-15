@@ -1,38 +1,6 @@
 local unit1 = system.loadunit 'unit1'
 local forms = system.loadunit 'forms'
-
-local keymap = {
-  up    = { forms.vk_up,      'Up' },
-  down  = { forms.vk_down,    'Down' },
-  left  = { forms.vk_left,    'Left' },
-  right = { forms.vk_right,   'Right' },
-  b     = { forms.vk_control, 'Jump' },
-  l1    = { 49,               'Game A' },
-  r1    = { 50,               'Game B' },
-  l2    = { 51,               'Time' },
-  r2    = { 53,               'ACL' }
-}
-
-local menu = {
-  { unit1.form1.btn_game_a_down, 'Game A', 49 },
-  { unit1.form1.btn_game_b_down, 'Game B', 50 },
-  { unit1.form1.btn_time_down,   'Time',   51 },
-  { unit1.form1.btn_acl_down,    'ACL',    53 }
-}
-
-local timers = {
-  unit1.form1.timer_bonus,
-  unit1.form1.timer_bonus_chance,
-  unit1.form1.timer_bonus_complete,
-  unit1.form1.timer_clock,
-  unit1.form1.timer_game,
-  unit1.form1.timer_game_over,
-  unit1.form1.timer_hook,
-  unit1.form1.timer_mario_move,
-  unit1.form1.timer_miss,
-  unit1.form1.timer_miss_jump,
-  unit1.form1.timer_score_blink
-}
+local controls = system.loadunit 'controls'
 
 unit1.pfs_barrel.data = system.loadbin( 'Barrel.pcm' )
 unit1.pfs_bonus.data = system.loadbin( 'Bonus.pcm' )
@@ -51,12 +19,98 @@ unit1.bsound = true
 unit1.imode = 2
 unit1.form1.gam_set_mode()
 
-return system.init(
-  unit1.form1.im_background_open,
-  keymap,
-  function( key ) unit1.form1.onkeydown( nil, key, 0 ) end,
-  function( key ) unit1.form1.onkeyup( nil, key, 0 ) end,
-  timers,
-  nil,
-  menu
-)
+-- The cross pad is one image, so each direction gets its own arm
+local cross_v, cross_h = unit1.form1.btn_cross_v, unit1.form1.btn_cross_h
+local cross_up = {
+  left = cross_v.left, top = cross_v.top,
+  width = cross_v.width, height = cross_h.top - cross_v.top
+}
+local cross_down = {
+  left = cross_v.left, top = cross_h.top + cross_h.height,
+  width = cross_v.width, height = cross_v.top + cross_v.height - cross_h.top - cross_h.height
+}
+local cross_left = {
+  left = cross_h.left, top = cross_h.top,
+  width = cross_v.left - cross_h.left, height = cross_h.height
+}
+local cross_right = {
+  left = cross_v.left + cross_v.width, top = cross_h.top,
+  width = cross_h.left + cross_h.width - cross_v.left - cross_v.width, height = cross_h.height
+}
+
+return system.init{
+  background = unit1.form1.im_background_open,
+
+  controls = {
+    {
+      button = unit1.form1.btn_game_a_top,
+      label  = 'Game A'
+    },
+    {
+      button = unit1.form1.btn_game_b_top,
+      label  = 'Game B'
+    },
+    {
+      button = unit1.form1.btn_time_top,
+      label  = 'Time'
+    },
+    {
+      button = unit1.form1.btn_acl_top,
+      label  = 'ACL'
+    },
+    {
+      button = cross_up,
+      label  = 'Up',
+      keys   = { up = true },
+      xkeys  = { forms.vk_up }
+    },
+    {
+      button = cross_down,
+      label  = 'Down',
+      keys   = { down = true },
+      xkeys  = { forms.vk_down }
+    },
+    {
+      button = cross_left,
+      label  = 'Left',
+      keys   = { left = true },
+      xkeys  = { forms.vk_left }
+    },
+    {
+      button = cross_right,
+      label  = 'Right',
+      keys   = { right = true },
+      xkeys  = { forms.vk_right }
+    },
+    {
+      button = unit1.form1.btn_jump_down,
+      label  = 'Jump',
+      keys   = { b = true },
+      xkeys  = { forms.vk_control }
+    }
+  },
+
+  timers = {
+    unit1.form1.timer_bonus,
+    unit1.form1.timer_bonus_chance,
+    unit1.form1.timer_bonus_complete,
+    unit1.form1.timer_clock,
+    unit1.form1.timer_game,
+    unit1.form1.timer_game_over,
+    unit1.form1.timer_hook,
+    unit1.form1.timer_mario_move,
+    unit1.form1.timer_miss,
+    unit1.form1.timer_miss_jump,
+    unit1.form1.timer_score_blink
+  },
+
+  onkey = function( key, pressed )
+    local handler = pressed and unit1.form1.onkeydown or unit1.form1.onkeyup
+    handler( nil, key, 0 )
+  end,
+
+  onbutton = function( button, pressed )
+    local handler = pressed and button.onmousedown or button.onmouseup
+    handler( nil, controls.mbleft, false, 0, 0 )
+  end
+}

@@ -1,42 +1,6 @@
 local unit1 = system.loadunit 'unit1'
 local forms = system.loadunit 'forms'
-
-local keymap = {
-  left  = { forms.vk_left,    'Left' },
-  right = { forms.vk_right,   'Right' },
-  a     = { forms.vk_right,   'Right' },
-  b     = { forms.vk_control, 'Bomb Up/Down' },
-  l1    = { 49,               'Game A' },
-  r1    = { 50,               'Game B' },
-  l2    = { 51,               'Time' },
-  r2    = { 53,               'ACL' }
-}
-
-local menu = {
-  { unit1.form1.btn_game_a_down, 'Game A', 49 },
-  { unit1.form1.btn_game_b_down, 'Game B', 50 },
-  { unit1.form1.btn_time_down,   'Time',   51 },
-  { unit1.form1.btn_acl_down,    'ACL',    53 }
-}
-
-local timers = {
-  unit1.form1.timer_bonus_phase_1,
-  unit1.form1.timer_bonus_phase_2,
-  unit1.form1.timer_bonus_phase_3,
-  unit1.form1.timer_bonus_phase_4,
-  unit1.form1.timer_chance,
-  unit1.form1.timer_clock,
-  unit1.form1.timer_game,
-  unit1.form1.timer_game_over,
-  unit1.form1.timer_game_start,
-  unit1.form1.timer_game_start_enemy,
-  unit1.form1.timer_mario_move,
-  unit1.form1.timer_miss_phase_1,
-  unit1.form1.timer_miss_phase_2,
-  unit1.form1.timer_miss_phase_3,
-  unit1.form1.timer_score_blink,
-  unit1.form1.timer_stage_init,
-}
+local controls = system.loadunit 'controls'
 
 unit1.pfs_bombfall.data = system.loadbin( 'Bombfall.pcm' )
 unit1.pfs_bonus0.data = system.loadbin( 'Bonus0.pcm' )
@@ -70,12 +34,83 @@ unit1.bsound = true
 unit1.imode = 2
 unit1.form1.gam_set_mode()
 
-return system.init(
-  unit1.form1.im_background,
-  keymap,
-  function( key ) unit1.form1.onkeydown( nil, key, 0 ) end,
-  function( key ) unit1.form1.onkeyup( nil, key, 0 ) end,
-  timers,
-  { 75, 107, 346, 186 },
-  menu
-)
+local zoom = { left = 75, top = 107, width = 346, height = 186 }
+local bomb, bottom = system.splitv( zoom )
+local left, right = system.splith( bottom )
+
+-- The move rocker is one image, its left half moves left and its right half right
+local move_left, move_right = system.splith( unit1.form1.btn_move_down )
+
+return system.init{
+  background = unit1.form1.im_background,
+  zoom = zoom,
+
+  controls = {
+    {
+      button = unit1.form1.btn_game_a_top,
+      label  = 'Game A'
+    },
+    {
+      button = unit1.form1.btn_game_b_top,
+      label  = 'Game B'
+    },
+    {
+      button = unit1.form1.btn_time_top,
+      label  = 'Time'
+    },
+    {
+      button = unit1.form1.btn_acl_top,
+      label  = 'ACL'
+    },
+    {
+      button = move_left,
+      zone   = left,
+      label  = 'Left',
+      keys   = { left = true },
+      xkeys  = { forms.vk_left }
+    },
+    {
+      button = move_right,
+      zone   = right,
+      label  = 'Right',
+      keys   = { right = true, a = true },
+      xkeys  = { forms.vk_right }
+    },
+    {
+      button = unit1.form1.btn_bomb_down,
+      zone   = bomb,
+      label  = 'Bomb Up/Down',
+      keys   = { b = true },
+      xkeys  = { forms.vk_control }
+    }
+  },
+
+  timers = {
+    unit1.form1.timer_bonus_phase_1,
+    unit1.form1.timer_bonus_phase_2,
+    unit1.form1.timer_bonus_phase_3,
+    unit1.form1.timer_bonus_phase_4,
+    unit1.form1.timer_chance,
+    unit1.form1.timer_clock,
+    unit1.form1.timer_game,
+    unit1.form1.timer_game_over,
+    unit1.form1.timer_game_start,
+    unit1.form1.timer_game_start_enemy,
+    unit1.form1.timer_mario_move,
+    unit1.form1.timer_miss_phase_1,
+    unit1.form1.timer_miss_phase_2,
+    unit1.form1.timer_miss_phase_3,
+    unit1.form1.timer_score_blink,
+    unit1.form1.timer_stage_init,
+  },
+
+  onkey = function( key, pressed )
+    local handler = pressed and unit1.form1.onkeydown or unit1.form1.onkeyup
+    handler( nil, key, 0 )
+  end,
+
+  onbutton = function( button, pressed )
+    local handler = pressed and button.onmousedown or button.onmouseup
+    handler( nil, controls.mbleft, false, 0, 0 )
+  end
+}

@@ -1,39 +1,6 @@
 local unit1 = system.loadunit 'unit1'
 local forms = system.loadunit 'forms'
-
-local keymap = {
-  left  = { forms.vk_left,    'Left' },
-  right = { forms.vk_right,   'Right' },
-  b     = { forms.vk_control, 'Hit' },
-  l1    = { 49,               'Game A' },
-  r1    = { 50,               'Game B' },
-  l2    = { 51,               'Time' },
-  r2    = { 53,               'ACL' }
-}
-
-local menu = {
-  { unit1.form1.btn_game_a_down, 'Game A', 49 },
-  { unit1.form1.btn_game_b_down, 'Game B', 50 },
-  { unit1.form1.btn_time_down,   'Time',   51 },
-  { unit1.form1.btn_acl_down,    'ACL',    53 }
-}
-
-local timers = {
-  unit1.form1.timer_clock,
-  unit1.form1.timer_game,
-  unit1.form1.timer_game_over,
-  unit1.form1.timer_game_start,
-  unit1.form1.timer_intermission,
-  unit1.form1.timer_intermission_no_chance,
-  unit1.form1.timer_miss_fall,
-  unit1.form1.timer_miss_note_snoopy,
-  unit1.form1.timer_miss_note_woodstock,
-  unit1.form1.timer_score_blink,
-  unit1.form1.timer_snoopy_hammer,
-  unit1.form1.timer_snoopy_hit_note,
-  unit1.form1.timer_snoopy_jump,
-  unit1.form1.timer_woodstock,
-}
+local controls = system.loadunit 'controls'
 
 unit1.pfs_chance.data = system.loadbin( 'Chance.pcm' )
 unit1.pfs_gameover.data = system.loadbin( 'Gameover.pcm' )
@@ -63,12 +30,81 @@ unit1.bsound = true
 unit1.imode = 2
 unit1.form1.gam_set_mode()
 
-return system.init(
-  unit1.form1.im_background,
-  keymap,
-  function( key ) unit1.form1.onkeydown( nil, key, 0 ) end,
-  function( key ) unit1.form1.onkeyup( nil, key, 0 ) end,
-  timers,
-  { 72, 106, 351, 188 },
-  menu
-)
+local zoom = { left = 72, top = 106, width = 351, height = 188 }
+local hit, bottom = system.splitv( zoom )
+local left, right = system.splith( bottom )
+
+-- The move rocker is one image, its left half moves left and its right half right
+local move_left, move_right = system.splith( unit1.form1.btn_move_down )
+
+return system.init{
+  background = unit1.form1.im_background,
+  zoom = zoom,
+
+  controls = {
+    {
+      button = unit1.form1.btn_game_a_top,
+      label  = 'Game A'
+    },
+    {
+      button = unit1.form1.btn_game_b_top,
+      label  = 'Game B'
+    },
+    {
+      button = unit1.form1.btn_time_top,
+      label  = 'Time'
+    },
+    {
+      button = unit1.form1.btn_acl_top,
+      label  = 'ACL'
+    },
+    {
+      button = move_left,
+      zone   = left,
+      label  = 'Left',
+      keys   = { left = true },
+      xkeys  = { forms.vk_left }
+    },
+    {
+      button = move_right,
+      zone   = right,
+      label  = 'Right',
+      keys   = { right = true },
+      xkeys  = { forms.vk_right }
+    },
+    {
+      button = unit1.form1.btn_hit_down,
+      zone   = hit,
+      label  = 'Hit',
+      keys   = { b = true },
+      xkeys  = { forms.vk_control }
+    }
+  },
+
+  timers = {
+    unit1.form1.timer_clock,
+    unit1.form1.timer_game,
+    unit1.form1.timer_game_over,
+    unit1.form1.timer_game_start,
+    unit1.form1.timer_intermission,
+    unit1.form1.timer_intermission_no_chance,
+    unit1.form1.timer_miss_fall,
+    unit1.form1.timer_miss_note_snoopy,
+    unit1.form1.timer_miss_note_woodstock,
+    unit1.form1.timer_score_blink,
+    unit1.form1.timer_snoopy_hammer,
+    unit1.form1.timer_snoopy_hit_note,
+    unit1.form1.timer_snoopy_jump,
+    unit1.form1.timer_woodstock,
+  },
+
+  onkey = function( key, pressed )
+    local handler = pressed and unit1.form1.onkeydown or unit1.form1.onkeyup
+    handler( nil, key, 0 )
+  end,
+
+  onbutton = function( button, pressed )
+    local handler = pressed and button.onmousedown or button.onmouseup
+    handler( nil, controls.mbleft, false, 0, 0 )
+  end
+}

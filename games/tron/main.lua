@@ -1,45 +1,6 @@
 local unit1 = system.loadunit 'unit1'
 local forms = system.loadunit 'forms'
-
-local keymap = {
-  up    = { forms.vk_up,      'Up' },
-  down  = { forms.vk_down,    'Down' },
-  left  = { forms.vk_left,    'Left' },
-  right = { forms.vk_right,   'Right' },
-  b     = { forms.vk_control, 'Speed/Shoot' },
-  l1    = { 49,               'On/Off' },
-}
-
-local menu = {
-  { unit1.form1.btn_power_down, 'On/Off', 49 }
-}
-
-local timers = {
-  unit1.form1.timer_phase_1_2_3_mcp,
-  unit1.form1.timer_phase_1_start,
-  unit1.form1.timer_phase_1_cycle_tron,
-  unit1.form1.timer_phase_1_cycle_sark,
-  unit1.form1.timer_phase_1_win,
-  unit1.form1.timer_phase_1_miss,
-  unit1.form1.timer_phase_2_start,
-  unit1.form1.timer_phase_2_tron_move,
-  unit1.form1.timer_phase_2_sark_move,
-  unit1.form1.timer_phase_2_sark_throw,
-  unit1.form1.timer_phase_2_tron_disc,
-  unit1.form1.timer_phase_2_sark_disc,
-  unit1.form1.timer_phase_2_win,
-  unit1.form1.timer_phase_2_miss_disc,
-  unit1.form1.timer_phase_2_miss_life,
-  unit1.form1.timer_phase_3_start,
-  unit1.form1.timer_phase_3_clock,
-  unit1.form1.timer_phase_3_tron_disc,
-  unit1.form1.timer_phase_3_barrier_open,
-  unit1.form1.timer_phase_3_barrier_close,
-  unit1.form1.timer_phase_3_barrier_move,
-  unit1.form1.timer_phase_3_win,
-  unit1.form1.timer_phase_3_miss,
-  unit1.form1.timer_game_over,
-}
+local controls = system.loadunit 'controls'
 
 unit1.pfs_beep.data = system.loadbin( 'Beep.pcm' )
 unit1.pfs_complete.data = system.loadbin( 'Complete.pcm' )
@@ -64,12 +25,116 @@ unit1.form1.im_background_screen.layer = 0;
 unit1.bsound = true
 unit1.imode = 0
 
-return system.init(
-  unit1.form1.im_background,
-  keymap,
-  function( key ) unit1.form1.onkeydown( nil, key, 0 ) end,
-  function( key ) unit1.form1.onkeyup( nil, key, 0 ) end,
-  timers,
-  { 209, 132, 348, 144 },
-  menu
-)
+local zoom = { left = 209, top = 132, width = 348, height = 144 }
+local top, bottom = system.splitv( zoom )
+local up, upper = system.splitv( top )
+local lower, base = system.splitv( bottom )
+local middle = { left = zoom.left, top = upper.top, width = zoom.width, height = upper.height + lower.height }
+local left, right = system.splith( middle )
+local down, action = system.splith( base )
+
+-- The directional control is one image, so each direction gets its own part of it
+local stick = unit1.form1.btn_pad_top
+local stick_left = {
+  left = stick.left, top = stick.top,
+  width = stick.width // 3, height = stick.height
+}
+local stick_right = {
+  left = stick.left + stick.width - stick.width // 3, top = stick.top,
+  width = stick.width // 3, height = stick.height
+}
+local stick_up = {
+  left = stick.left + stick.width // 3, top = stick.top,
+  width = stick.width - stick.width // 3 * 2, height = stick.height // 3
+}
+local stick_down = {
+  left = stick.left + stick.width // 3, top = stick.top + stick.height - stick.height // 3,
+  width = stick.width - stick.width // 3 * 2, height = stick.height // 3
+}
+
+return system.init{
+  background = unit1.form1.im_background,
+  zoom = zoom,
+
+  controls = {
+    {
+      button = unit1.form1.btn_power_top,
+      label  = 'On/Off'
+    },
+    {
+      button = stick_up,
+      zone   = up,
+      label  = 'Up',
+      keys   = { up = true },
+      xkeys  = { forms.vk_up }
+    },
+    {
+      button = stick_down,
+      zone   = down,
+      label  = 'Down',
+      keys   = { down = true },
+      xkeys  = { forms.vk_down }
+    },
+    {
+      button = stick_left,
+      zone   = left,
+      label  = 'Left',
+      keys   = { left = true },
+      xkeys  = { forms.vk_left }
+    },
+    {
+      button = stick_right,
+      zone   = right,
+      label  = 'Right',
+      keys   = { right = true },
+      xkeys  = { forms.vk_right }
+    },
+    {
+      button = unit1.form1.btn_action_down,
+      zone   = action,
+      label  = 'Speed/Shoot',
+      keys   = { b = true },
+      xkeys  = { forms.vk_control }
+    }
+  },
+
+  timers = {
+    unit1.form1.timer_phase_1_2_3_mcp,
+    unit1.form1.timer_phase_1_start,
+    unit1.form1.timer_phase_1_cycle_tron,
+    unit1.form1.timer_phase_1_cycle_sark,
+    unit1.form1.timer_phase_1_win,
+    unit1.form1.timer_phase_1_miss,
+    unit1.form1.timer_phase_2_start,
+    unit1.form1.timer_phase_2_tron_move,
+    unit1.form1.timer_phase_2_sark_move,
+    unit1.form1.timer_phase_2_sark_throw,
+    unit1.form1.timer_phase_2_tron_disc,
+    unit1.form1.timer_phase_2_sark_disc,
+    unit1.form1.timer_phase_2_win,
+    unit1.form1.timer_phase_2_miss_disc,
+    unit1.form1.timer_phase_2_miss_life,
+    unit1.form1.timer_phase_3_start,
+    unit1.form1.timer_phase_3_clock,
+    unit1.form1.timer_phase_3_tron_disc,
+    unit1.form1.timer_phase_3_barrier_open,
+    unit1.form1.timer_phase_3_barrier_close,
+    unit1.form1.timer_phase_3_barrier_move,
+    unit1.form1.timer_phase_3_win,
+    unit1.form1.timer_phase_3_miss,
+    unit1.form1.timer_game_over
+  },
+
+  onkey = function( key, pressed )
+    local handler = pressed and unit1.form1.onkeydown or unit1.form1.onkeyup
+    handler( nil, key, 0 )
+  end,
+
+  onbutton = function( button, pressed )
+    local handler = pressed and button.onmousedown or button.onmouseup
+
+    if handler then
+      handler( nil, controls.mbleft, false, 0, 0 )
+    end
+  end
+}
